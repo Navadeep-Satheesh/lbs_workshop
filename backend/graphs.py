@@ -1,13 +1,22 @@
+
+### import the modules 
+
 from langchain_google_genai import ChatGoogleGenerativeAI
 from dotenv import load_dotenv
 import os
 from langgraph.graph import StateGraph , END 
 from typing import TypedDict , List
-
 from pydantic import BaseModel , Field
+import sys
+
+
+### load api key from dot env
 
 load_dotenv()
 api_key = os.getenv("GOOGLE_API_KEY")
+
+
+### initialize LLM
 
 llm = ChatGoogleGenerativeAI(
     model = "gemini-2.5-flash",
@@ -15,6 +24,8 @@ llm = ChatGoogleGenerativeAI(
     api_key = api_key
 
 )
+
+### Create State
 
 class State(TypedDict):
     subject : str 
@@ -24,6 +35,8 @@ class State(TypedDict):
     steps : List[str]
     action : str 
     important_topics : List[str]
+
+### Create Output Schemas
 
 class Question(BaseModel):
     question : str 
@@ -44,11 +57,15 @@ class Explanation(BaseModel):
     correct : bool 
     explanation : str
 
+
+### Create Nodes
+
 def entry_node(state:State):
     return state
 
 def router(state:State):
     return state['action']
+
 
 def generate_roadmap(state:State):
     structured_llm = llm.with_structured_output(RoadMap)
@@ -84,13 +101,21 @@ def quiz (state : State):
         else:
             print("your anwer is incorrect")
         print(result.explanation)
+
+### Initlizeing Graph
         
 graph = StateGraph(State)
+
+
+### Add Nodes to Graph
 
 graph.add_node("entry_node",entry_node)
 graph.add_node("generate_roadmap", generate_roadmap)
 graph.add_node("teach", teach )
 graph.add_node("quiz", quiz)
+
+
+### Create Edges 
 
 graph.add_conditional_edges(
     "entry_node",
@@ -100,13 +125,23 @@ graph.add_conditional_edges(
         "teach" : "teach"
     }
 )
+
+
+### Adding Edges
+
 graph.add_edge("teach", "quiz")
 graph.add_edge("quiz", END)
 graph.add_edge("generate_roadmap", END)
 
 graph.set_entry_point("entry_node")
 
+
+### Compiling the Graph
+
 app = graph.compile()
+
+
+### initilizing the state
 
 state = {
     'subject' : [],
@@ -118,6 +153,8 @@ state = {
     'steps': []
 
 }
+
+### Main Loop
 
 if __name__ == "__main__":
     while True:
